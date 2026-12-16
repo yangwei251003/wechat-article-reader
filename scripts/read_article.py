@@ -42,13 +42,22 @@ async def fetch(backend, url=None):
         name = 'readgzh.read' if backend == 'readgzh' else 'read_weixin_article'
         return {'backend': backend, 'result': unpack(await client.call_tool(name, {'url': url}))}
 
+def quality(response):
+    result = response.get("result")
+    if not isinstance(result, dict) or result.get("success") is False or result.get("is_error") or result.get("error"):
+        return "invalid"
+    data = result.get("data")
+    content = result.get("content") or (data.get("content") if isinstance(data, dict) else None)
+    if not isinstance(content, str) or not content.strip():
+        return "invalid"
+    if any(msg in content[:500] for msg in ("当前环境异常", "完成验证后", "该内容已被发布者删除")):
+        return "invalid"
+    return "short_review" if len(content.strip()) <= 100 else "available"
+
+
 def valid(response):
-    result = response.get('result', {})
-    if not isinstance(result, dict) or result.get('success') is False or result.get('is_error'):
-        return False
-    content = result.get('content') or result.get('data', {}).get('content')
-    return isinstance(content, str) and len(content.strip()) > 100 and not any(
-        s in content[:500] for s in ('当前环境异常', '完成验证后', '该内容已被发布者删除'))
+    return quality(response) != "invalid"
+
 
 async def main(args):
     if args.url:
@@ -63,6 +72,8 @@ async def main(args):
             response = await asyncio.wait_for(fetch(backend, args.url), timeout=110)
         except Exception as exc:
             response = {'backend': backend, 'error': f'{type(exc).__name__}: {exc}'}
+        if args.url:
+            response['content_status'] = quality(response)
         attempts.append(response)
         if args.url and valid(response):
             break
@@ -74,7 +85,7 @@ async def main(args):
             print(json.dumps({'backend': response['backend'], 'tools': [t['name'] for t in response.get('tools', [])], 'error': response.get('error')}, ensure_ascii=False))
         else:
             result = response.get('result', {})
-            print(json.dumps({'backend': response['backend'], 'has_content': valid(response),
+            print(json.dumps({'backend': response['backend'], 'has_content': valid(response), 'content_status': quality(response),
                 'title': result.get('title') if isinstance(result, dict) else None,
                 'error': response.get('error') or (result.get('error') if isinstance(result, dict) else None),
                 'output': args.output}, ensure_ascii=False))
