@@ -4,6 +4,15 @@
 
 ![读取流程示意，非真实文章截图](docs/workflow.svg)
 
+## 独立模块与案例
+
+各目录保留自己的源码、使用说明及许可。请在所选子目录中安装依赖、运行或测试，避免混用环境和本地数据。
+
+- [weixin-reader-mcp-local](apps/weixin-reader-mcp-local/) · [打开运行导览](https://yangwei251003.github.io/wechat-article-reader/reader/)　Bwkyd微信阅读MCP本机兼容分支，保留MIT/Apache归属，附离线stdio验证与安装导览。
+
+可选本地服务位于 `apps/weixin-reader-mcp-local`。单独配置其依赖，并把 `WECHAT_READER_ROOT` 指向该目录。客户端仍支持外部安装的服务。
+
+
 ## 安装与最简演示
 
 准备Python3.12和支持SKILL.md的宿主，将整个目录放入宿主用户技能目录，按宿主方式调用`wechat-article-reader`。独立脚本先安装：
