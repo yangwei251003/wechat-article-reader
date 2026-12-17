@@ -55,6 +55,21 @@ def quality(response):
     return "short_review" if len(content.strip()) <= 100 else "available"
 
 
+def receipt(response):
+    result = response.get('result')
+    status = quality(response)
+    transport = 'received' if 'result' in response else 'failed'
+    data = result.get('data') if isinstance(result, dict) else None
+    partial = any(isinstance(obj, dict) and (obj.get('truncated') is True or obj.get('complete') is False)
+                  for obj in (result, data))
+    return {
+        'transport': transport,
+        'readability': status,
+        'completeness': 'unknown' if status == 'invalid' else 'partial' if partial else 'unverified',
+        'manual_review': True,
+    }
+
+
 def valid(response):
     return quality(response) != "invalid"
 
@@ -74,6 +89,7 @@ async def main(args):
             response = {'backend': backend, 'error': f'{type(exc).__name__}: {exc}'}
         if args.url:
             response['content_status'] = quality(response)
+            response['receipt'] = receipt(response)
         attempts.append(response)
         if args.url and valid(response):
             break
@@ -85,7 +101,7 @@ async def main(args):
             print(json.dumps({'backend': response['backend'], 'tools': [t['name'] for t in response.get('tools', [])], 'error': response.get('error')}, ensure_ascii=False))
         else:
             result = response.get('result', {})
-            print(json.dumps({'backend': response['backend'], 'has_content': valid(response), 'content_status': quality(response),
+            print(json.dumps({'backend': response['backend'], 'has_content': valid(response), 'receipt': receipt(response), 'content_status': quality(response),
                 'title': result.get('title') if isinstance(result, dict) else None,
                 'error': response.get('error') or (result.get('error') if isinstance(result, dict) else None),
                 'output': args.output}, ensure_ascii=False))
